@@ -29,17 +29,19 @@
 </script>
 <script>
 // Session bridge for HQ Tracker. The app runs in a Google Apps Script frame whose origin changes with each deployment,
-// and Safari clears or partitions storage inside third-party frames, so the session token is kept here instead.
+// and Safari clears or partitions storage inside third-party frames, so the session token (and a rep's last screen) is kept here instead.
 (function () {
-  var KEY = 'hqtracker.session';
+  var KEY = 'hqtracker.session', SNAP = 'hqtracker.snap'; // SNAP: a rep's last screen (no Pay or CEO data), drawn at once on the next open; cleared on sign-out
   function trusted(o) { try { var u = new URL(o); return u.protocol === 'https:' && /(^|\.)googleusercontent\.com$/.test(u.hostname); } catch (e) { return false; } }
   window.addEventListener('message', function (ev) {
     var d = ev.data;
     if (!d || typeof d !== 'object' || typeof d.hqTracker !== 'string' || !trusted(ev.origin) || !ev.source) return;
     try {
-      if (d.hqTracker === 'getToken') ev.source.postMessage({ hqTracker: 'token', token: localStorage.getItem(KEY) || null }, ev.origin);
-      else if (d.hqTracker === 'setToken' && typeof d.token === 'string' && d.token.length < 512) localStorage.setItem(KEY, d.token);
-      else if (d.hqTracker === 'clearToken') localStorage.removeItem(KEY);
+      if (d.hqTracker === 'getToken') ev.source.postMessage({ hqTracker: 'token', token: localStorage.getItem(KEY) || null, snap: localStorage.getItem(KEY) ? localStorage.getItem(SNAP) : null }, ev.origin);
+      else if (d.hqTracker === 'setToken' && typeof d.token === 'string' && d.token.length < 512) { if (localStorage.getItem(KEY) !== d.token) localStorage.removeItem(SNAP); localStorage.setItem(KEY, d.token); }
+      else if (d.hqTracker === 'clearToken') { localStorage.removeItem(KEY); localStorage.removeItem(SNAP); }
+      else if (d.hqTracker === 'getSnap') ev.source.postMessage({ hqTracker: 'snap', snap: localStorage.getItem(KEY) ? localStorage.getItem(SNAP) : null }, ev.origin);
+      else if (d.hqTracker === 'setSnap' && typeof d.snap === 'string' && d.snap.length < 1500000 && localStorage.getItem(KEY)) localStorage.setItem(SNAP, d.snap);
     } catch (e) {}
   });
 })();
